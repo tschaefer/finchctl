@@ -2,7 +2,7 @@
 services:
   grafana:
     container_name: grafana
-    image: grafana/grafana:13.3.1
+    image: grafana/grafana:13.3.2
     environment:
       - GF_SERVER_ROOT_URL={{ .RootUrl }}/grafana
       - GF_SERVER_SERVE_FROM_SUB_PATH=true
@@ -77,7 +77,7 @@ services:
 
   loki:
     container_name: loki
-    image: grafana/loki:3.7.10
+    image: grafana/loki:3.7.11
     command:
       - "-config.file=/etc/loki/loki.yaml"
       - "-target=all"
@@ -91,7 +91,7 @@ services:
 
   traefik:
     container_name: traefik
-    image: traefik:v3.7.19
+    image: traefik:v3.8.0
     command:
       - "--configfile=/etc/traefik/traefik.yaml"
     ports:
