@@ -5,8 +5,8 @@ Licensed under the MIT license, see LICENSE in the project root for details.
 package mtls
 
 import (
-	"crypto/ecdsa"
-	"crypto/elliptic"
+	"crypto"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -21,7 +21,7 @@ import (
 const CertValidityDays = 90 * 24 * time.Hour
 
 func GenerateCA(hostname string) ([]byte, []byte, error) {
-	privateKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	privateKey, err := mldsa.GenerateKey(mldsa.MLDSA87())
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to generate CA private key: %w", err)
 	}
@@ -41,7 +41,7 @@ func GenerateCA(hostname string) ([]byte, []byte, error) {
 		IsCA:                  true,
 	}
 
-	certDER, err := x509.CreateCertificate(rand.Reader, &template, &template, &privateKey.PublicKey, privateKey)
+	certDER, err := x509.CreateCertificate(rand.Reader, &template, &template, privateKey.PublicKey(), privateKey)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to create CA certificate: %w", err)
 	}
@@ -51,12 +51,12 @@ func GenerateCA(hostname string) ([]byte, []byte, error) {
 		Bytes: certDER,
 	})
 
-	keyBytes, err := x509.MarshalECPrivateKey(privateKey)
+	keyBytes, err := x509.MarshalPKCS8PrivateKey(privateKey)
 	if err != nil {
-		return nil, nil, fmt.Errorf("failed to marshal EC private key: %w", err)
+		return nil, nil, fmt.Errorf("failed to marshal private key: %w", err)
 	}
 	keyPEM := pem.EncodeToMemory(&pem.Block{
-		Type:  "EC PRIVATE KEY",
+		Type:  "PRIVATE KEY",
 		Bytes: keyBytes,
 	})
 
@@ -77,12 +77,18 @@ func GenerateClient(hostname string, caCertPEM, caKeyPEM []byte) ([]byte, []byte
 	if caKeyBlock == nil {
 		return nil, nil, fmt.Errorf("failed to decode CA private key PEM")
 	}
-	caKey, err := x509.ParseECPrivateKey(caKeyBlock.Bytes)
+
+	parsedKey, err := x509.ParsePKCS8PrivateKey(caKeyBlock.Bytes)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to parse CA private key: %w", err)
 	}
 
-	clientKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	caKey, ok := parsedKey.(crypto.Signer)
+	if !ok {
+		return nil, nil, fmt.Errorf("CA private key does not implement crypto.Signer")
+	}
+
+	clientKey, err := mldsa.GenerateKey(mldsa.MLDSA87())
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to generate client private key: %w", err)
 	}
@@ -101,7 +107,7 @@ func GenerateClient(hostname string, caCertPEM, caKeyPEM []byte) ([]byte, []byte
 		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
 	}
 
-	clientCertDER, err := x509.CreateCertificate(rand.Reader, &template, caCert, &clientKey.PublicKey, caKey)
+	clientCertDER, err := x509.CreateCertificate(rand.Reader, &template, caCert, clientKey.PublicKey(), caKey)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to create client certificate: %w", err)
 	}
@@ -111,12 +117,12 @@ func GenerateClient(hostname string, caCertPEM, caKeyPEM []byte) ([]byte, []byte
 		Bytes: clientCertDER,
 	})
 
-	keyBytes, err := x509.MarshalECPrivateKey(clientKey)
+	keyBytes, err := x509.MarshalPKCS8PrivateKey(clientKey)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to marshal EC private key: %w", err)
 	}
 	clientKeyPEM := pem.EncodeToMemory(&pem.Block{
-		Type:  "EC PRIVATE KEY",
+		Type:  "PRIVATE KEY",
 		Bytes: keyBytes,
 	})
 
