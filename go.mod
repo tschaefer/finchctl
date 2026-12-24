@@ -1,6 +1,6 @@
 module github.com/tschaefer/finchctl
 
-go 1.27.3
+go 1.27.5
 
 require (
 	github.com/brianvoe/gofakeit/v7 v7.19.1
