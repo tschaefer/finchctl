@@ -125,6 +125,7 @@ func newRemote(host *url.URL, opts Options) (Target, error) {
 		Port:     port,
 		Auth:     auth,
 		Callback: ssh.InsecureIgnoreHostKey(),
+		Timeout:  15 * time.Second,
 	})
 	if err != nil {
 		return nil, err
